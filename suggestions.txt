@@ -1,0 +1,17 @@
+name posiedon
+
+summons hydra
+
+first round he gets two turns
+turn 1 he summons hydra
+turn 2 he attks
+
+2 stages
+when stage 1 ends hp doubles attk halfs
+
+drops posiedons triden:
+    -summon hydra
+    -2x crit dmg
+    -decent dmg but not too high
+    aoe
+    10 m cooldown
