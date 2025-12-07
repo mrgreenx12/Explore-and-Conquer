@@ -3,6 +3,10 @@ import sys
 from tkinter import *
 from random import *
 import time as t
+import json
+
+from oauthlib.uri_validate import pchar
+
 
 class Player:
     def __init__(self, name, race, build):
@@ -15,8 +19,8 @@ class Player:
         self.exp = 0
         self.level = 1
         self.exp_req = 100
-        self.gold = 10
-        self.inventory = []
+        self.gold = 100
+        self.inventory = ["lol fuck u"]
         self.weapon = "Dagger"
         self.armour = "Leather"
 
@@ -360,6 +364,7 @@ def armourCheck(pchar, amount, label, item):
         if pchar.armour != item:
             pchar.armour = item
             label.config(text=f"Bought and equipped {item} armour")
+            pchar.pay_gold(amount)
         else:
             label.config(text="You're already wearing this armour.")
     else:
@@ -367,11 +372,12 @@ def armourCheck(pchar, amount, label, item):
 
 def weaponCheck(pchar, amount, label, item):
     if pchar.gold >= amount:
-        if (pchar.weapon!= item):
+        if (pchar.weapon != item):
             pchar.weapon = item
             label.config(text=f"Bought and equipped {item}.")
+            pchar.pay_gold(amount)
         else:
-            label.config(text="You're already wearing this armour.")
+            label.config(text="You already have this item equipped.")
     else:
         label.config(text="You don't have enough gold to buy this")
 
@@ -382,7 +388,7 @@ def armourShop(pchar):
     Label(armourWin, text="Armour to buy:").grid(row=2, sticky="n")
     for i, item in enumerate(armourItems,1):
         price = shopItems.get(item)
-        Button(armourWin, text=f"{i} - {item} price: {price}", font=lfont, command= lambda: armourCheck(pchar, price, armourInfoLabel, item)).grid(row=i+2, sticky="n")
+        Button(armourWin, text=f"{i} - {item} price: {price}", font=lfont, command=lambda it=item, pr=price: armourCheck(pchar, pr, armourInfoLabel, it)).grid(row=i + 2, sticky="n")
     exitArmourButton = Button(armourWin, text="Exit", command=lambda: [armourWin.destroy(), shop(pchar)])
     armourWin.mainloop()
 
@@ -393,7 +399,7 @@ def weaponShop(pchar):
     Label(weaponWin, text="Weapons to buy:").grid(row=2, sticky="n")
     for i, item in enumerate(weaponItems,1):
         price = shopItems.get(item)
-        Button(weaponWin, text=f"{i} - {item} price: {price}", font=lfont, command= lambda: armourCheck(pchar, price, weaponInfoLabel, item)).grid(row=i+2, sticky="n")
+        Button(weaponWin, text=f"{i} - {item} price: {price}", font=lfont, command=lambda it=item, pr=price: weaponCheck(pchar, pr, weaponInfoLabel, it)).grid(row=i + 2, sticky="n")
     weaponWin.mainloop()
 
 def shop(pchar):
@@ -424,6 +430,7 @@ def normal(pchar):
     exploreButton = Button(normalWin, text="Explore", command=lambda: [destroyWin(normalWin),combat(pchar)], font=lfont).grid(column=1, row=9, pady=2)
     villageButton = Button(normalWin, text="Village", command=lambda: [destroyWin(normalWin),village(pchar)],font=lfont).grid(column=2, row=9, pady=2)
     exitButton = Button(normalWin, text="exit", command=lambda: normalWin.destroy(), font=lfont).grid(column=3, row=9, pady=2)
+    saveButton = Button(normalWin, text="Save Character", command= lambda: [save(pchar), destroyWin(normalWin)], font=lfont).grid(column=4, row=9, padx=2)
 
     normalWin.mainloop()
 
@@ -444,15 +451,48 @@ def start():
     n = StringVar(startwin)
     l1 = Label(startwin, text="Name",font=lfont).grid(column=1, row=1)
     e1 = Entry(startwin, textvariable=n,font=lfont).grid(column=1, row=2)
-    race_1 = Radiobutton(startwin,text="Orc",variable=r,value=0,font=lfont).grid(column=1, row=3)
-    race_2 = Radiobutton(startwin,text="Elf",variable=r,value=1,font=lfont).grid(column=2, row=3)
-    race_3 = Radiobutton(startwin, text="Human", variable=r, value=2,font=lfont).grid(column=3, row=3)
-    race_4 = Radiobutton(startwin, text="Dwarf", variable=r, value=3,font=lfont).grid(column=4, row=3)
-    class_1 = Radiobutton(startwin,text="Warrior",variable=c,value=0,font=lfont).grid(column=1, row=4)
-    class_2 = Radiobutton(startwin, text="Tank", variable=c, value=1,font=lfont).grid(column=2, row=4)
-    class_3 = Radiobutton(startwin, text="Mage", variable=c, value=2,font=lfont).grid(column=3, row=4)
+    for i,j in enumerate(races, 1):
+        Radiobutton(startwin, text=j, variable=r, value=i-1, font=lfont).grid(column=i, row=3)
+    for i,j in enumerate(builds, 1):
+        Radiobutton(startwin, text=j, variable=c, value=i-1, font=lfont).grid(column=i, row=4)
     initiate = Button(startwin, text="Create Character", command= lambda: create_char(startwin, n, r, c),font=lfont).grid(row=5, column=1)
     startwin.mainloop()
+
+def load():
+    try:
+        with open("save.json","r") as file:
+            rawText = file.read()
+        parsedJSON = json.loads(rawText)
+        pchar = Player(parsedJSON['name'], parsedJSON['race'], parsedJSON['build'])
+        pchar.level = parsedJSON['level']
+        pchar.exp = parsedJSON['exp']
+        pchar.health = parsedJSON['health']
+        pchar.strength = parsedJSON['strength']
+        pchar.defence = parsedJSON['defence']
+        pchar.gold = parsedJSON['gold']
+        pchar.inventory = parsedJSON['inventory']
+        pchar.armour = parsedJSON['armour']
+        pchar.weapon = parsedJSON['weapon']
+        root.destroy()
+        normal(pchar)
+    except FileNotFoundError:
+        Label(root, text="There is no valid save file in this directory").pack()
+
+def save(pchar):
+    saveStr = {"name": pchar.name,
+               "race": pchar.race,
+               "build": pchar.build,
+               "level": pchar.level,
+               "exp": pchar.exp,
+               "health": pchar.health,
+               "strength": pchar.strength,
+               "defence": pchar.defence,
+               "gold": pchar.gold,
+               "inventory": pchar.inventory,
+               "armour": pchar.armour,
+               "weapon": pchar.weapon}
+    with open("save.json","w") as f:
+        f.write(json.dumps(saveStr, indent=2))
 
 if __name__ == "__main__":
     shopItems = {
@@ -467,7 +507,9 @@ if __name__ == "__main__":
     lfont = ('calibre', 30, 'bold')
     races = ["Orc", "Elf", "Human", "Dwarf"]
     builds = ["Warrior", "Tank", "Mage"]
+
     root = Tk()
     Label(root, text="Welcome to the game.",font=lfont).pack()
     start = Button(root, text="Start Game", command=start,font=lfont).pack()
+    loadButton = Button(root, text="Load character", command=load).pack()
     root.mainloop()

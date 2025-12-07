@@ -1,0 +1,5 @@
+v1.1
+features:
+-save/load character
+bugs:
+-fixed bug concerning buying weapons and it always showing the message "not enough gold"
