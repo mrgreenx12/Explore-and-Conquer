@@ -5,9 +5,6 @@ from random import *
 import time as t
 import json
 
-from oauthlib.uri_validate import pchar
-
-
 class Player:
     def __init__(self, name, race, build):
         self.race = race
